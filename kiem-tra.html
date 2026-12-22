@@ -68,6 +68,9 @@ input:focus{border-color:var(--orange);background:#fff}
 .fb.good .t{color:var(--ok)}.fb.bad .t{color:var(--bad)}
 .fb .r{margin:6px 0;font-size:.96rem;line-height:1.45}
 .fb .r b.k{color:#8a4a0a}
+.navrow{display:flex;gap:8px;max-width:680px;margin:0 auto}.navrow .btn{margin-top:0}.navrow #btnMain{flex:2}.navrow .ghost{flex:1}
+.cell.cur{outline:3px solid var(--orange);outline-offset:1px}
+@keyframes flashm{0%,100%{background:transparent}50%{background:var(--badbg)}}.bmsg.flash{animation:flashm .5s 3;border-radius:10px}
 .foot{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(251,246,238,.97);border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
 .foot .btn{max-width:680px;margin:0 auto}
 .note{font-size:.8rem;color:var(--muted);text-align:center;margin-top:6px}
@@ -192,8 +195,8 @@ input:focus{border-color:var(--orange);background:#fff}
 <section id="sQuiz" class="hide">
   <div class="wrap"><div class="card" id="qCard"></div></div>
   <div class="foot">
-    <button class="btn" id="btnMain" disabled>Next question</button>
-    <div class="note" id="footNote">You cannot go back to previous questions.</div>
+    <div class="navrow"><button class="btn ghost" id="btnBack">◀ Back</button><button class="btn ghost" id="btnGrid">☰ All</button><button class="btn" id="btnMain">Next ▶</button></div>
+    <div class="note" id="footNote">You can go back and change your answers.</div>
   </div>
 </section>
 
@@ -202,8 +205,9 @@ input:focus{border-color:var(--orange);background:#fff}
     <h2>Check your answers before submitting</h2>
     <div><span class="left" id="bLeft"></span></div>
     <p class="bmsg" id="bMsg"></p>
-    <div class="legend"><span><i style="background:var(--okbg);border:1px solid #9fd6b6"></i>Done</span><span><i style="background:var(--bad)"></i>Missed – tap to answer</span></div>
+    <div class="legend"><span><i style="background:var(--okbg);border:1px solid #9fd6b6"></i>Done</span><span><i style="background:var(--bad)"></i>Not answered – tap to answer</span><span>Tap any box to review or change it</span></div>
     <div class="grid" id="bGrid"></div>
+    <button class="btn ghost" id="btnBoardBack">◀ Back to the questions</button>
     <button class="btn" id="btnSubmit">Submit</button>
   </div>
   <p class="note adminTap">© English Department</p>
@@ -339,6 +343,7 @@ function buildOrder(){
   return {order, opt};
 }
 
+document.addEventListener("click", e=>{ if (e.target && e.target.id==="btnBoardBack" && S && S.status==="running"){ S.phase="main"; enterQuestion(); } });
 const SECTIONS = ["sStart","sRead","sQuiz","sBoard","sResult"];
 function show(id){
   SECTIONS.forEach(s=>$(s).classList.toggle("hide", s!==id));
@@ -388,10 +393,10 @@ function initStart(prefill){
   const T = CONFIG.SECONDS;
   const rules = IS_TEST ? [
     "Bài có "+QS.length+" câu thuộc 8 đoạn văn ngắn (thông báo, tờ rơi, notice, quảng cáo). Mỗi đoạn có 6 chỗ trống.",
-    "Lần đầu gặp mỗi đoạn, em có "+T.readPassage+" giây để đọc lướt. Sau đó bài đọc luôn hiện bên cạnh câu hỏi, chỗ trống đang làm được tô màu.",
-    "Mỗi câu có "+T.cloze+" giây. Tổng thời gian tối đa "+CONFIG.TOTAL_MINUTES+" phút, hết giờ bài tự động nộp.",
-    "Hết giờ một câu mà em chưa chọn, câu đó bị đánh dấu \"sót\". Cuối bài, em chạm vào các câu sót để làm lại. Làm đủ "+QS.length+" câu mới nộp được.",
-    "Câu đã làm thì không quay lại sửa được. Mỗi bạn có thứ tự đoạn văn và đáp án khác nhau.",
+    "Bài đọc luôn hiện bên cạnh câu hỏi, chỗ trống đang làm được tô màu.",
+    "Không tính giờ từng câu. Tổng thời gian tối đa "+CONFIG.TOTAL_MINUTES+" phút, đồng hồ trên cùng đếm ngược; hết giờ bài tự động nộp.",
+    "Em được bấm ◀ Back để quay lại, xem lại và chọn lại đáp án. Bấm ☰ All để xem bảng tất cả các câu.",
+    "Phải làm đủ 100% ("+QS.length+"/"+QS.length+" câu) mới nộp được bài. Mỗi bạn có thứ tự đoạn văn và đáp án khác nhau.",
     "Không rời khỏi màn hình làm bài (chuyển ứng dụng, mở tab khác, tắt màn hình). Mỗi lần rời đi, em bị cô Phương nhắc 1 lần. Bị nhắc "+CONFIG.MAX_WARNINGS+" lần, bài tự động nộp.",
     "Không sao chép, không bấm chuột phải. Tải lại trang cũng tính 1 lần nhắc.",
     "Em chỉ được làm 1 lần. Làm xong, em CHỤP MÀN HÌNH trang kết quả (có mã xác nhận) gửi cô.",
@@ -441,6 +446,7 @@ function curQi(){ return S.phase==="redo" ? S.redoQi : S.order[S.pos]; }
 
 function enterQuestion(){
   const q = QS[curQi()];
+  if (IS_TEST) S.seen[q.g]=1;
   if (q.g[0]==="R" && !S.seen[q.g]){
     S.screen="read"; S.readGroup=q.g; S.deadline = IS_TEST ? now()+CONFIG.SECONDS.readPassage*1000 : 0;
     save(); renderRead(); return;
@@ -494,7 +500,7 @@ function renderQuestion(){
   setTop("Question "+n+" / "+total);
   const checked = !IS_TEST && S.checked[qi];
   let h = '<span class="sec">'+SEC_NAME[q.g]+'</span>';
-  if (S.phase==="redo") h += '<span class="redo">Missed question – answer it now</span>';
+
   h += '<div class="qsplit"><div class="cpass" id="cPass">'+clozeHTML(q.g, qi)+'</div><div class="cq">';
   h += stemHTML(q) + '<div class="opts">';
   S.opt[qi].forEach((oi,pos)=>{ h += '<button class="opt" data-o="'+oi+'"><span class="l">'+"ABCD"[pos]+'</span><span class="tx">'+q.o[oi]+'</span></button>'; });
@@ -517,10 +523,12 @@ function renderQuestion(){
   });
   const btn = $("btnMain");
   if (IS_TEST){
-    btn.disabled = (cur===undefined);
-    btn.textContent = S.phase==="redo" ? "Save answer" : (S.pos===total-1 ? "Finish" : "Next question");
+    btn.disabled = false;
+    btn.textContent = S.pos===total-1 ? "Review & submit ▶" : "Next ▶";
     btn.className = "btn";
-    $("footNote").textContent = "You cannot go back to previous questions.";
+    $("btnBack").disabled = S.pos===0;
+    const done = Object.keys(S.ans).length;
+    $("footNote").textContent = "Answered "+done+" / "+total+" · You can go back and change your answers.";
   } else if (!checked){
     btn.disabled = (cur===undefined); btn.textContent = "Check"; btn.className = "btn orange";
     $("footNote").textContent = "Choose an answer, then tap Check.";
@@ -543,6 +551,8 @@ $("btnMain").addEventListener("click", ()=>{
   advanceTest();
 });
 
+$("btnBack").addEventListener("click", ()=>{ if (!S || S.status!=="running" || S.pos===0) return; S.phase="main"; S.pos--; enterQuestion(); });
+$("btnGrid").addEventListener("click", ()=>{ if (!S || S.status!=="running") return; S.phase="board"; save(); renderBoard(); });
 function advanceTest(){
   closePassage();
   if (S.phase==="redo"){ S.phase="board"; S.redoQi=null; save(); renderBoard(); return; }
@@ -566,12 +576,12 @@ $("btnPClose").addEventListener("click", closePassage);
 function renderBoard(){
   show("sBoard"); setWatermark(); fsChange();
   const miss = S.order.filter(qi=>S.ans[qi]===undefined);
-  $("bGrid").innerHTML = S.order.map((qi,i)=>'<button class="cell '+(S.ans[qi]===undefined?'miss':'ok')+'" data-q="'+qi+'">'+(i+1)+'</button>').join("");
-  document.querySelectorAll(".cell.miss").forEach(c=>c.addEventListener("click", ()=>{
-    S.phase="redo"; S.redoQi=+c.dataset.q; enterQuestion();
+  $("bGrid").innerHTML = S.order.map((qi,i)=>'<button class="cell '+(S.ans[qi]===undefined?'miss':'ok')+(i===S.pos?' cur':'')+'" data-i="'+i+'">'+(i+1)+'</button>').join("");
+  document.querySelectorAll(".cell").forEach(c=>c.addEventListener("click", ()=>{
+    S.phase="main"; S.pos=+c.dataset.i; enterQuestion();
   }));
   if (miss.length){
-    $("bMsg").innerHTML = '<span class="badmsg">You have '+miss.length+' unanswered question'+(miss.length>1?'s':'')+': '+miss.map(qi=>S.order.indexOf(qi)+1).join(", ")+'.</span> Tap a red box to answer it.';
+    $("bMsg").innerHTML = '<span class="badmsg">You have '+miss.length+' unanswered question'+(miss.length>1?'s':'')+': '+miss.map(qi=>S.order.indexOf(qi)+1).join(", ")+'.</span> You must answer 100% of the questions before submitting. Tap a red box to answer it.';
     $("btnSubmit").disabled = true; $("btnSubmit").textContent = miss.length+" question"+(miss.length>1?"s":"")+" left";
   } else {
     $("bMsg").innerHTML = '<span class="okmsg">✓ All '+S.order.length+' questions answered.</span> Tap "Submit" to finish.';
@@ -579,7 +589,8 @@ function renderBoard(){
   }
   tick();
 }
-$("btnSubmit").addEventListener("click", ()=>{ if (S && S.order.every(qi=>S.ans[qi]!==undefined)) finish("completed"); });
+$("btnSubmit").addEventListener("click", ()=>{ if (!S) return; const miss = S.order.filter(qi=>S.ans[qi]===undefined); if (miss.length){ alertMiss(miss); return; } finish("completed"); });
+function alertMiss(miss){ const m = $("bMsg"); m.classList.remove("flash"); void m.offsetWidth; m.classList.add("flash"); }
 
 /* ---------- đồng hồ ---------- */
 function tick(){
@@ -587,12 +598,11 @@ function tick(){
   const endAll = S.startedAt + CONFIG.TOTAL_MINUTES*60000;
   if (now() >= endAll){ finish("timeup"); return; }
   if (S.phase==="board"){ $("bLeft").textContent = "⏱ Time left: "+fmt((endAll-now())/1000); return; }
-  const total = S.screen==="read" ? CONFIG.SECONDS.readPassage : qTime(QS[curQi()]);
-  const left = (S.deadline - now())/1000;
+  const total = CONFIG.TOTAL_MINUTES*60;
+  const left = (endAll - now())/1000;
   $("qTimer").textContent = fmt(left);
-  $("qTimer").classList.toggle("low", left <= 5);
+  $("qTimer").classList.toggle("low", left <= 60);
   $("timeBar").style.width = Math.max(0, left/total*100)+"%";
-  if (left <= 0){ if (S.screen==="read") readDone(); else advanceTest(); }
 }
 setInterval(tick, 250);
 
