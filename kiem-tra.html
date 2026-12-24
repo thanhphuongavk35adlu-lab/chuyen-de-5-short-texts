@@ -148,6 +148,7 @@ input:focus{border-color:var(--orange);background:#fff}
 .bk.done small{color:var(--muted);font-weight:600}
 .bkn{color:var(--orange)}
 @media (min-width:900px){#sQuiz .wrap{max-width:1180px}.qsplit{grid-template-columns:1.15fr 1fr;align-items:start}.cpass{max-height:calc(100vh - 230px);position:sticky;top:80px}}
+.wbox{margin-top:12px;padding:12px 14px;border:2px dashed var(--bad);border-radius:14px;background:var(--badbg)}.wt{font-weight:800;color:var(--bad);margin-bottom:6px}.wl{display:flex;flex-direction:column;gap:6px}.wp{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#fff;border-radius:10px;padding:6px 8px}.wp b{font-size:.8rem;color:var(--ink);flex:1}.wp>span{flex:0 0 auto}.wp>span{display:flex;gap:3px;justify-content:flex-end}.wq{min-width:24px;padding:2px 5px;font-size:.85rem;border-radius:10px;background:var(--bad);color:#fff;font-weight:800;text-align:center}.wn{margin-top:8px;font-size:13px;opacity:.8}
 </style>
 </head>
 <body oncontextmenu="return false">
@@ -686,8 +687,10 @@ function finish(reason){
   let correct = 0;
   S.order.forEach(qi=>{ if (S.ans[qi]!==undefined && S.ans[qi]===keyOf(qi)) correct++; });
   const total = S.order.length, answered = S.order.filter(qi=>S.ans[qi]!==undefined).length, endedAt = now();
+  const wrong = [], skip = [];
+  S.order.forEach(qi=>{ const x = S.ans[qi], t = [QS[qi].g, QS[qi].cz]; if (x===undefined) skip.push(t); else if (x!==keyOf(qi)) wrong.push(t); });
   S.status = "done";
-  S.result = { reason, correct, answered, total, viol:S.viol, endedAt, code: makeCode(S.name,S.cls,correct,S.viol), uid: uid(), sent:false };
+  S.result = { reason, correct, answered, total, viol:S.viol, endedAt, code: makeCode(S.name,S.cls,correct,S.viol), uid: uid(), sent:false, wrong, skip };
   if (IS_TEST){ delete S.ans; delete S.opt; }
   save();
   queueSend({ mode:MODE, testId:CONFIG.TEST_ID, uid:S.result.uid, name:S.name, cls:S.cls,
@@ -737,6 +740,13 @@ function renderResult(){
   if (r.answered < r.total) rows.push(["Unanswered questions", String(r.total - r.answered)]);
   rows.push(["Warnings", IS_TEST ? r.viol+" / "+CONFIG.MAX_WARNINGS : String(r.viol)], ["Time taken", Math.floor(secs/60)+" min "+(secs%60)+" s"], ["Submitted at", new Date(r.endedAt).toLocaleString("en-GB")]);
   $("rRows").innerHTML = rows.map(x=>'<div class="res-row"><span>'+x[0]+'</span><b>'+esc(x[1])+'</b></div>').join("");
+  if (r.wrong){ const wrong = r.wrong, skip = r.skip || [];
+    const chips = arr => { const by = {}; arr.forEach(([g,c])=>{ (by[g] = by[g] || []).push(c+1); });
+      return Object.keys(DATA.p).filter(g=>by[g]).map(g=>'<div class="wp"><b>'+esc(DATA.p[g].title)+'</b><span>'+by[g].sort((a,b)=>a-b).map(x=>'<span class="wq">'+x+'</span>').join("")+'</span></div>').join(""); };
+    let h = '<div class="wbox"><div class="wt">'+(wrong.length ? '❌ Incorrect blanks ('+wrong.length+'):' : '🎉 No incorrect answers!')+'</div>'+(wrong.length ? '<div class="wl">'+chips(wrong)+'</div>' : '');
+    if (skip.length) h += '<div class="wt" style="margin-top:8px">⚪ Unanswered ('+skip.length+'):</div><div class="wl">'+chips(skip)+'</div>';
+    h += '<div class="wn">Numbers = blank position (1–6) in each passage. Review them after the teacher\'s correction session.</div></div>';
+    $("rRows").innerHTML += h; }
   $("rCode").textContent = r.code;
   $("practiceBtns").classList.toggle("hide", IS_TEST);
   $("reviewBox").classList.add("hide"); $("btnReview").textContent = "Review answers";
